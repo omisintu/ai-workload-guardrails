@@ -1,0 +1,61 @@
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: ${DB_USER:-guardrail}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-guardrail}
+      POSTGRES_DB: ${DB_NAME:-guardrail}
+    ports: ["5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-guardrail}"]
+      interval: 5s
+      retries: 10
+
+  redis:
+    image: redis:7
+    ports: ["6379:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports: ["8000:8000"]
+    environment:
+      GUARDRAIL_DATABASE_URL: postgresql+asyncpg://guardrail:guardrail@postgres:5432/guardrail
+      GUARDRAIL_REDIS_URL: redis://redis:6379/0
+      GUARDRAIL_UPSTREAM_BASE_URL: https://api.openai.com/v1
+      GUARDRAIL_UPSTREAM_API_KEY: sk-test-key-local-dev
+      GUARDRAIL_AWS_REGION: us-east-1
+      AWS_ACCESS_KEY_ID: testing
+      AWS_SECRET_ACCESS_KEY: testing
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    volumes:
+      - ./backend:/app
+    working_dir: /app
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports: ["3000:3000"]
+    environment:
+      NEXT_PUBLIC_API_URL: http://backend:8000
+    depends_on:
+      - backend
+    command: npm run dev
+    volumes:
+      - ./frontend:/app
+    working_dir: /app
+
+volumes:
+  pgdata:

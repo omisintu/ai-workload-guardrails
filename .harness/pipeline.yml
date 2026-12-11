@@ -1,0 +1,124 @@
+# AI Workload Guardrail - Harness CI/CD Pipeline
+# This pipeline automates building, testing, pushing to ECR, and deploying to ECS
+
+pipeline:
+  name: AI-Guardrail-Production-Deployment
+  identifier: ai_guardrail_prod_pipeline
+  
+  triggers:
+    - name: github-push
+      type: Webhook
+      enabled: true
+      spec:
+        type: Github
+        connectorRef: github-connector
+        event: Push
+        branch: main
+        autoAbortPreviousExecutions: true
+
+  variables:
+    - name: AWS_REGION
+      value: us-east-1
+    - name: ECR_REPOSITORY
+      value: ai-guardrail
+    - name: ENVIRONMENT
+      value: prod
+    - name: ECS_CLUSTER
+      value: ai-guardrail-prod
+
+  stages:
+    # BUILD STAGE
+    - stage:
+        name: Build
+        type: CI
+        spec:
+          cloneCodebase: true
+          steps:
+            - step:
+                name: Build Backend
+                type: Run
+                spec:
+                  shell: Bash
+                  command: |
+                    docker build -t ai-guardrail-backend:<+pipeline.executionId> -f Dockerfile.backend .
+                    
+            - step:
+                name: Build Frontend
+                type: Run
+                spec:
+                  shell: Bash
+                  command: |
+                    docker build -t ai-guardrail-frontend:<+pipeline.executionId> frontend/
+                    
+            - step:
+                name: Run Tests
+                type: Run
+                spec:
+                  shell: Bash
+                  command: |
+                    cd backend && python3 -m pytest tests/ -v --tb=short
+
+    # PUSH TO ECR
+    - stage:
+        name: Push to ECR
+        type: CI
+        spec:
+          steps:
+            - step:
+                name: Login ECR
+                type: Run
+                spec:
+                  shell: Bash
+                  command: |
+                    aws ecr get-login-password --region <+variable.AWS_REGION> | \
+                      docker login --username AWS --password-stdin \
+                      $(aws sts get-caller-identity --query Account --output text).dkr.ecr.<+variable.AWS_REGION>.amazonaws.com
+                      
+            - step:
+                name: Push Images
+                type: Run
+                spec:
+                  shell: Bash
+                  command: |
+                    ECR_REGISTRY=$(aws sts get-caller-identity --query Account --output text).dkr.ecr.<+variable.AWS_REGION>.amazonaws.com
+                    docker tag ai-guardrail-backend:<+pipeline.executionId> $ECR_REGISTRY/<+variable.ECR_REPOSITORY>/backend:latest
+                    docker tag ai-guardrail-frontend:<+pipeline.executionId> $ECR_REGISTRY/<+variable.ECR_REPOSITORY>/frontend:latest
+                    docker push $ECR_REGISTRY/<+variable.ECR_REPOSITORY>/backend:latest
+                    docker push $ECR_REGISTRY/<+variable.ECR_REPOSITORY>/frontend:latest
+
+    # APPROVAL
+    - stage:
+        name: Approval
+        type: Approval
+        spec:
+          approvers:
+            - admin@example.com
+          timeoutInMinutes: 60
+
+    # DEPLOY
+    - stage:
+        name: Deploy
+        type: Deployment
+        spec:
+          deploymentType: ECS
+          steps:
+            - step:
+                name: Deploy Backend
+                type: EcsRunTask
+                spec:
+                  cluster: <+variable.ECS_CLUSTER>
+                  service: ai-guardrail-backend
+                  region: <+variable.AWS_REGION>
+                  
+            - step:
+                name: Verify Deployment
+                type: Run
+                spec:
+                  shell: Bash
+                  command: |
+                    aws ecs wait services-stable \
+                      --cluster <+variable.ECS_CLUSTER> \
+                      --services ai-guardrail-backend \
+                      --region <+variable.AWS_REGION>
+                    echo "✓ Deployment successful"
+

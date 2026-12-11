@@ -1,0 +1,465 @@
+================================================================================
+MEDIA ASSETS CHECKLIST FOR EXECUTIVE POWERPOINT DECK
+================================================================================
+
+PROJECT: AI Workload Guardrail Executive Presentation
+TOTAL SLIDES: 18
+POWERPOINT FILE: AI_WORKLOAD_GUARDRAIL_EXECUTIVE_DECK.pptx (58 KB)
+
+================================================================================
+🔴 CRITICAL ASSETS (MUST HAVE) - Impact: 80%
+================================================================================
+
+1. DASHBOARD SCREENSHOT
+   Location: Slide 9 (Live Dashboard: Real-Time Visibility)
+   Purpose: Show executives what they'll see daily
+   Current Status: PLACEHOLDER - needs replacement
+   
+   What to Capture:
+   - KPI Cards: Today's Spend ($X), Budget Remaining, Loop Breakers (N), STS Issued (N)
+   - Audit Log Table: 5-10 rows with real data
+   - Status Badges: Green (ALLOWED), Red (BLOCKED), Yellow (SHADOW_VIOLATION)
+   - Policy Editor: Show it's editable (optional open/closed state)
+   
+   Technical Specs:
+   - Resolution: 1920 x 1080 (Full HD) or higher
+   - Format: PNG or JPEG
+   - File Size: < 5 MB
+   - Color Mode: RGB
+   
+   How to Create:
+   1. Run frontend: cd frontend && npm run dev
+   2. Run backend: cd backend && python -m uvicorn app.main:app
+   3. Make 10-20 test LLM requests (use curl from APPLICATION_FLOW_GUIDE.md)
+   4. Create some policy violations intentionally
+   5. Take screenshot of dashboard in full browser
+   6. Crop to show main content area
+   7. Save as: dashboard_screenshot_1920x1080.png
+   
+   Insertion Point: Slide 9, coordinates Inches(0.5, 1.5), size 9x5.5"
+
+================================================================================
+2. COST GROWTH CHART
+   Location: Slide 2 (The Problem: LLM Cost Spiral)
+   Purpose: Visualize the problem - costs growing out of control
+   Current Status: Text bullets only
+   
+   What to Show:
+   - X-axis: Time (months)
+   - Y-axis: LLM Spending ($)
+   - Pattern: Smooth growth → Sudden spike → Plateau
+   - Example values:
+     * Month 1: $10K
+     * Month 2: $15K (+50%)
+     * Month 3: $28K (+87%)
+     * Month 4: $55K (+96%)
+     * Month 5: $120K (Runaway! +118%)
+   
+   Visual Style:
+   - Line graph with shaded area under curve
+   - Red color for spike section
+   - Annotation: "Runaway loop cost $80K in one month!"
+   
+   Technical Specs:
+   - Resolution: 1600 x 900
+   - Format: PNG
+   - File Size: < 2 MB
+   
+   How to Create:
+   - Option 1: Excel/Google Sheets → Export as PNG
+   - Option 2: Canva (search template: "cost chart")
+   - Option 3: Python matplotlib
+   
+   Insertion Point: Slide 2, right side, coordinates Inches(5.5, 2), size 4x4"
+
+================================================================================
+🟠 HIGH PRIORITY ASSETS (STRONGLY RECOMMENDED) - Impact: 60%
+================================================================================
+
+3. "HOW IT WORKS" ANIMATED VIDEO
+   Location: Slide 5 (How It Works: The Journey) OR as separate embedded video
+   Purpose: Visually explain the 5-step process in motion
+   Current Status: Static diagram with 5 boxes
+   
+   Video Content (3-5 minutes):
+   - [0-10s] Scene setup: "An AI Agent makes a request"
+     Shows: Agent icon + request flying to guardrail proxy
+   - [10-20s] Step 1: "Authorization check"
+     Shows: Headers validation (X-Tenant-ID, X-Agent-ID, etc.)
+   - [20-30s] Step 2: "Policy evaluation in real-time"
+     Shows: Policy engine checking budget, models, limits
+     Animation: Database query, Redis lookup
+   - [30-40s] Step 3: "Budget reservation"
+     Shows: Atomic Redis Lua script executing
+     Highlight: "Zero race conditions guaranteed"
+   - [40-50s] Step 4: "Stream response"
+     Shows: Request forwarded to OpenAI → response streaming back
+   - [50-60s] Step 5: "Reconcile & Log"
+     Shows: Actual cost calculated, budget refunded, audit log entry
+   
+   Technical Specs:
+   - Format: MP4 (H.264 codec)
+   - Resolution: 1920 x 1080 (Full HD)
+   - Frame Rate: 30 fps
+   - Duration: 3-5 minutes
+   - File Size: < 50 MB
+   - Audio: Clear voiceover + background music
+   - Subtitles: Optional but recommended
+   
+   Production Timeline:
+   - DIY (animate in PowerPoint): 4-6 hours
+   - Hire freelancer (Upwork): $150-500, 2-3 days
+   - Professional agency: $1-3K, 1 week
+   
+   How to Create (DIY Path):
+   - Use Adobe Animate, Blender, or simple screen recording
+   - Or: Create animation in PowerPoint slides, screen record, export
+   - Add voiceover using Audacity (free) or iMovie
+   - Add background music from Epidemic Sound or Artlist
+   - Export as MP4
+   
+   Alternative (Quick Path - 2 hours):
+   - Create detailed diagram in PowerPoint
+   - Add text annotations for each step
+   - Screen record yourself explaining each step
+   - Add background music
+   - Export as video
+   
+   Insertion: Slide 5 (replace static boxes OR create Slide 5B)
+
+================================================================================
+4. DASHBOARD DEMO VIDEO
+   Location: Slide 9 OR separate supplementary video
+   Purpose: Show dashboard in action with live updates
+   Current Status: Static screenshot placeholder
+   
+   Video Content (2-3 minutes):
+   - [0-20s] "Here's what your team sees daily"
+     Shows: Dashboard landing page, KPI cards
+   - [20-50s] "Real-time metrics updating"
+     Shows: Make a request via API
+     Dashboard updates: Spend increases, audit log appends
+   - [50-80s] "Create a new policy"
+     Shows: Click "New Policy" button
+     Shows: Fill in budget limits, select shadow/enforce mode
+     Shows: Policy saved successfully
+   - [80-110s] "Make another request"
+     Shows: Dashboard violations triggered
+     Shows: Audit log shows violation status
+   - [110-120s] "Export for compliance"
+     Shows: Click export button, CSV download
+   - [120-150s] "One-click insights"
+     Shows: Filtering by agent, model, date range
+   - [150-180s] "Real-time circuit breaker view"
+     Shows: Tripped loop detection, locked session
+   
+   Technical Specs:
+   - Format: MP4 (H.264)
+   - Resolution: 1920 x 1080
+   - Duration: 2-3 minutes
+   - File Size: < 50 MB
+   - Audio: Voiceover + music
+   - Subtitles: Recommended
+   
+   How to Create:
+   - Record screen: QuickTime (Mac) or ScreenFlow
+   - Or: OBS (free, cross-platform)
+   - Or: Loom (easy, cloud-based)
+   - Add voiceover: Audacity or built-in recording
+   - Add music: Epidemic Sound or YouTube Audio Library
+   - Export as MP4
+   
+   Insertion: Slide 9 (embedded video) OR after Slide 9
+
+================================================================================
+5. SHADOW MODE BENEFIT VIDEO / DIAGRAM
+   Location: Slide 10 (Shadow Mode: Risk-Free Policy Testing)
+   Purpose: Show why shadow mode is game-changing
+   Current Status: Two-column text comparison
+   
+   Visual Approach (Choose One):
+   
+   Option A - Animation (90 seconds):
+   - [0-20s] "Traditional Approach"
+     Shows: Policy created → Requests blocked → Users angry (sad emoji)
+   - [20-40s] "Problems with traditional"
+     Shows: Requests failing, errors, operational disruption
+   - [40-70s] "Shadow Mode (Our Innovation)"
+     Shows: Same policy but violations logged, requests allowed
+     Shows: Real data collected, users happy (happy emoji)
+   - [70-90s] "Result"
+     Shows: Policy tuned with real data → Zero disruption
+   
+   Option B - Side-by-Side Diagram:
+   Traditional (Left):
+   Week 1: Create Policy → ⚠️ Blocking [Image: red stop sign]
+   Week 2: Adjust → Still issues
+   Week 3: Fine-tune → Finally works
+   Result: Disruptive rollout (sad face)
+   
+   Shadow Mode (Right):
+   Week 1: Create Policy (Shadow) → ✓ No blocking [Image: green light]
+   Week 2: Analyze data
+   Week 3: Switch to Enforce → Zero disruption
+   Result: Smooth rollout (happy face)
+   
+   Technical Specs:
+   - Format: PNG (for diagram) or MP4 (for animation)
+   - Resolution: 1600 x 1200
+   - File Size: < 5 MB (image) or < 20 MB (video)
+   
+   How to Create:
+   - Option 1: Use draw.io (free) → export PNG
+   - Option 2: Canva (search: "timeline template")
+   - Option 3: PowerPoint animation → screen record
+   
+   Insertion: Slide 10, left column (Inches 0.7) + right column (Inches 5.0)
+
+================================================================================
+🟡 MEDIUM PRIORITY ASSETS (NICE TO HAVE) - Impact: 30%
+================================================================================
+
+6. ROI BAR CHART
+   Location: Slide 12 (ROI: Pays for Itself in Weeks)
+   Purpose: Visualize annual savings by company size
+   Current Status: Text table
+   
+   What to Show:
+   - X-axis: Company Size (Small 5 people, Mid-size 50, Enterprise 500)
+   - Y-axis: Annual Savings ($)
+   - Bars:
+     * Small: $3-6K (green)
+     * Mid-size: $30-60K (darker green)
+     * Enterprise: $300-600K (darkest green)
+   - Labels: Show payback time below (1-2 weeks for all)
+   
+   Technical Specs:
+   - Resolution: 1600 x 900
+   - Format: PNG
+   - File Size: < 2 MB
+   
+   How to Create:
+   - Excel → pivot chart → export PNG
+   - Google Sheets → chart tool
+   - Canva → bar chart template
+   - Python matplotlib
+   
+   Insertion: Slide 12, center, coordinates Inches(1.5, 2), size 7x3"
+
+================================================================================
+7. SECURITY ARCHITECTURE DIAGRAM
+   Location: Slide 15 (Security & Compliance Built-In)
+   Purpose: Show layered security visually
+   Current Status: Text boxes only
+   
+   What to Show (Concentric Circles or Boxes):
+   - Center: "LLM Requests"
+   - Ring 1: "API Authentication (API Key + Headers)"
+   - Ring 2: "Policy Engine (Budget + Model Checks)"
+   - Ring 3: "Audit Logging (Immutable Records)"
+   - Ring 4: "Encryption & Access Control (TLS + IAM)"
+   - Ring 5: "Multi-tenant Isolation (Strict Boundaries)"
+   
+   Color Coding:
+   - Center: Blue
+   - Ring 1: Green (key/lock icon)
+   - Ring 2: Orange (policy icon)
+   - Ring 3: Purple (document/log icon)
+   - Ring 4: Red (shield icon)
+   - Ring 5: Gray (isolation/boxes icon)
+   
+   Alternative: Simple stack diagram:
+   ```
+   ┌─────────────────────────┐
+   │ Client Request          │
+   └────────────┬────────────┘
+                │
+   ┌────────────▼────────────┐
+   │ 🔒 TLS Encryption       │
+   ├─────────────────────────┤
+   │ 🔑 API Key Auth         │
+   ├─────────────────────────┤
+   │ 📋 Policy Engine        │
+   ├─────────────────────────┤
+   │ 📊 Audit Log            │
+   ├─────────────────────────┤
+   │ 🛡️ Multi-tenant Isolation│
+   ├─────────────────────────┤
+   │ ☁️ Cloud Infrastructure │
+   └─────────────────────────┘
+   ```
+   
+   Technical Specs:
+   - Resolution: 1600 x 1000
+   - Format: PNG
+   - File Size: < 3 MB
+   
+   How to Create:
+   - draw.io (free, easy)
+   - Lucidchart (online diagram tool)
+   - PowerPoint shapes
+   
+   Insertion: Slide 15, center area
+
+================================================================================
+8. COMPLIANCE BADGES
+   Location: Slide 15 (Footer)
+   Purpose: Show enterprise-grade certifications
+   Current Status: Text only
+   
+   What to Show:
+   - HIPAA ✓ (badge/logo)
+   - SOC2 Type II ✓ (badge/logo)
+   - PCI-DSS ✓ (badge/logo)
+   - GDPR Ready ✓ (badge/logo)
+   
+   Technical Specs:
+   - Resolution: 1200 x 200
+   - Format: PNG
+   - File Size: < 1 MB
+   - Background: Transparent (optional)
+   
+   How to Create:
+   - Download official badges from compliance organizations
+   - Create custom badges in Canva
+   - Or use standard compliance badge images
+   
+   Insertion: Slide 15, bottom, coordinates Inches(2, 6.5), size 6x0.8"
+
+================================================================================
+🟢 OPTIONAL ASSETS (NICE POLISH) - Impact: 10%
+================================================================================
+
+9. COMPANY LOGO
+   Location: Slide 1 (title) and all content slides (via master slide)
+   Purpose: Brand consistency
+   
+   Specifications:
+   - Size: 300 x 300 pixels minimum
+   - Format: PNG with transparent background
+   - Color Mode: RGB
+   - File Size: < 500 KB
+   
+   Insertion: Slide 1 top-left, then add to Slide Master
+
+================================================================================
+10. CUSTOMER TESTIMONIAL VIDEO (If Available)
+   Location: Slide 17 (Next Steps) OR bonus slide
+   Purpose: Social proof from early adopter
+   
+   Content (60 seconds):
+   - Customer name + title
+   - Quote: "Reduced costs by X% in first month"
+   - Benefit: Ease of setup / Cost savings / Peace of mind
+   - CTA: "They made the switch, should you?"
+   
+   Technical Specs:
+   - Format: MP4
+   - Resolution: 1920 x 1080
+   - Duration: 60 seconds
+   - File Size: < 20 MB
+
+================================================================================
+📊 SUMMARY OF MEDIA ASSETS
+================================================================================
+
+CRITICAL (Do These First):
+✅ Dashboard Screenshot (Slide 9) - 1 hour
+✅ Cost Growth Chart (Slide 2) - 30 min
+✅ ROI Bar Chart (Slide 12) - 30 min
+
+HIGH PRIORITY (Do These Next):
+⚠️ How It Works Video (Slide 5) - 2-6 hours
+⚠️ Dashboard Demo Video (Slide 9) - 1-2 hours
+⚠️ Shadow Mode Diagram (Slide 10) - 1 hour
+
+MEDIUM PRIORITY (If You Have Time):
+◐ Security Architecture (Slide 15) - 1 hour
+◐ Compliance Badges (Slide 15) - 30 min
+
+OPTIONAL (Polish):
+○ Company Logo - 5 min
+○ Testimonial Video - 1 hour
+
+================================================================================
+📅 PRODUCTION TIMELINE
+================================================================================
+
+FAST PATH (1 day):
+Day 1:
+  Morning (2 hrs): Dashboard screenshot + cost chart + ROI chart
+  Afternoon (2 hrs): How It Works video (DIY simple version)
+  Result: 4 critical/high-priority assets
+
+STANDARD PATH (3-5 days):
+Day 1 (2 hrs): Dashboard screenshot + charts
+Day 2 (3 hrs): How It Works video
+Day 3 (3 hrs): Dashboard demo video
+Day 4 (2 hrs): Shadow mode diagram + security architecture
+Day 5 (1 hr): Final polish + compliance badges
+Result: All critical + medium priority assets
+
+PROFESSIONAL PATH (1-2 weeks):
+Week 1:
+  - Hire freelancer for video production
+  - Create storyboards + scripts
+  - Record voiceovers
+  - Create graphics
+Week 2:
+  - Video editing + effects
+  - Animation polish
+  - Final review + delivery
+Result: Wow-factor professional presentation
+
+================================================================================
+💰 BUDGET ESTIMATES
+================================================================================
+
+Dashboard Screenshot: FREE (DIY)
+Charts: $0-50 (DIY or cheap Canva)
+How It Works Video: $0 (DIY) to $300-500 (Upwork freelancer)
+Dashboard Demo Video: $0 (DIY) to $200 (freelancer)
+Diagrams: $0 (DIY) to $100 (Upwork designer)
+Professional Video Production: $2-5K (agency)
+
+TOTAL BUDGET (Recommended):
+Budget Option 1 (DIY): $0 (time-intensive)
+Budget Option 2 (Minimal Freelance): $500-800 (balanced)
+Budget Option 3 (Professional): $2-5K (high-impact)
+
+================================================================================
+✅ HOW TO USE THIS CHECKLIST
+================================================================================
+
+1. PRINT THIS FILE and check off as you create each asset
+2. START with 🔴 CRITICAL items (highest ROI)
+3. MOVE TO 🟠 HIGH PRIORITY if time permits
+4. ADD 🟡 MEDIUM PRIORITY for extra polish
+5. SKIP 🟢 OPTIONAL unless you have extra time
+
+Recommended Sequence:
+Step 1: Dashboard screenshot (easiest, highest impact)
+Step 2: Cost and ROI charts (5 min each)
+Step 3: How It Works video (most important video)
+Step 4: Dashboard demo video (2nd most important)
+Step 5: Diagrams and polish (optional but nice)
+
+================================================================================
+📝 NOTES
+================================================================================
+
+- Keep all media files < 50 MB total (email attachment limits)
+- Use PNG/MP4 formats (most compatible with PowerPoint)
+- Test all videos play smoothly on your computer
+- Create backups of all media files
+- Document file locations in a spreadsheet
+- Use consistent naming: asset_name_resolution.ext
+  Example: dashboard_screenshot_1920x1080.png
+
+================================================================================
+Created: December 11, 2024
+Last Updated: December 11, 2024
+Version: 1.0
+
+Questions? See: POWERPOINT_GUIDE_FOR_CUSTOMIZATION.md
+================================================================================
