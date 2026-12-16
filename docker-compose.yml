@@ -38,7 +38,6 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
     volumes:
       - ./backend:/app
     working_dir: /app
@@ -49,7 +48,8 @@ services:
       dockerfile: Dockerfile
     ports: ["3000:3000"]
     environment:
-      NEXT_PUBLIC_API_URL: http://backend:8000
+      NEXT_PUBLIC_API_URL: http://localhost:8000
+      NEXT_PUBLIC_API_KEY: test-key-for-demo
     depends_on:
       - backend
     command: npm run dev

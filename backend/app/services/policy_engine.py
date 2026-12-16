@@ -4,6 +4,14 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 
+class ToolPolicy(BaseModel):
+    """Policy configuration for tool/function calling."""
+    tool_name: str
+    argument: str | None = None
+    operator: Literal[">", "<", ">=", "<=", "==", "!="] | None = None
+    threshold: float | None = None
+
+
 class PolicyConfig(BaseModel):
     enforcement_mode: Literal["shadow", "enforce"] = "shadow"
     daily_budget_usd: float | None = Field(default=None, ge=0)
@@ -12,6 +20,16 @@ class PolicyConfig(BaseModel):
     max_iterations: int | None = Field(default=None, ge=1)
     allowed_models: list[str] = Field(default_factory=list)  # empty = any model
     allowed_aws_role_arns: list[str] = Field(default_factory=list)  # empty = none permitted
+    
+    # Feature 1: PII & Secrets Redaction
+    pii_redaction_enabled: bool = False
+    secret_scanning_enabled: bool = True
+    allowed_regions: list[str] = Field(default_factory=list)  # empty = all regions allowed
+    allowed_providers: list[str] = Field(default_factory=list)  # empty = all providers allowed (openai, bedrock, etc.)
+    
+    # Feature 2: Tool-Call Guardrails
+    blocked_tools: list[str] = Field(default_factory=list)
+    approval_required_rules: list[ToolPolicy] = Field(default_factory=list)
 
 
 @dataclass(frozen=True, slots=True)

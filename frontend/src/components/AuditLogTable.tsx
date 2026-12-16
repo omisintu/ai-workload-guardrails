@@ -11,9 +11,9 @@ interface AuditLogTableProps {
   currentPage: number;
 }
 
-function getStatusBadge(eventType: string, details: Record<string, any>) {
+function getStatusBadge(eventType: string, payload: Record<string, any> | undefined) {
   if (eventType === 'llm_request') {
-    const status = details?.status || 'unknown';
+    const status = payload?.status || 'unknown';
     if (status === 'allowed') {
       return <span className="badge badge-allowed">ALLOWED</span>;
     } else if (status === 'blocked') {
@@ -94,15 +94,15 @@ export function AuditLogTable({ logs, loading, onPageChange, currentPage }: Audi
                   {formatDate(log.created_at)}
                 </td>
                 <td className="py-3 px-4 text-sm text-slate-900">{log.event_type}</td>
-                <td className="py-3 px-4">{getStatusBadge(log.event_type, log.details)}</td>
+                <td className="py-3 px-4">{getStatusBadge(log.event_type, log.payload)}</td>
                 <td className="py-3 px-4 text-xs font-mono text-slate-600">
                   {formatSessionId(log.session_id)}
                 </td>
                 <td className="py-3 px-4 text-sm font-semibold text-slate-900">
-                  ${(log.details?.cost_usd || 0).toFixed(4)}
+                  ${(log.payload?.cost_usd || 0).toFixed(4)}
                 </td>
                 <td className="py-3 px-4 text-xs text-slate-600">
-                  {log.details?.model || '-'}
+                  {log.payload?.model || '-'}
                 </td>
               </tr>
             ))}

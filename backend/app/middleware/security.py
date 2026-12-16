@@ -56,7 +56,7 @@ def setup_security_headers(app: FastAPI) -> None:
             "style-src 'self' 'unsafe-inline'; "
             "img-src 'self' data: https:; "
             "font-src 'self'; "
-            "connect-src 'self'; "
+            "connect-src 'self' http://localhost:3000 http://localhost:8000; "
             "frame-ancestors 'none'; "
             "base-uri 'self'; "
             "form-action 'self'"

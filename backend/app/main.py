@@ -8,9 +8,11 @@ from redis.asyncio import Redis
 
 from app.api.gateway import router as gateway_router
 from app.api.aws_credentials import router as aws_router
-from app.api.admin import router as admin_router
+from app.api.admin import router as admin_router, set_get_db_dependency as set_admin_db
 from app.api.api_keys import router as api_keys_router, get_async_session as api_keys_get_session
 from app.api.health import router as health_router, _stub_get_db, _stub_get_redis
+from app.api.compliance import router as compliance_router, set_get_db_dependency as set_compliance_db
+from app.api.approvals import router as approvals_router, set_get_db_dependency as set_approvals_db
 from app.core.config import settings
 from app.core.logging import setup_logging, get_logger
 from app.core.exceptions import setup_exception_handlers
@@ -120,6 +122,11 @@ async def lifespan(app: FastAPI):
     app.dependency_overrides[_stub_get_redis] = get_redis
     app.dependency_overrides[api_keys_get_session] = get_db
 
+    # Wire approval, compliance, and admin endpoints with database dependency
+    set_admin_db(get_db)
+    set_approvals_db(get_db)
+    set_compliance_db(get_db)
+
     app_logger.info("Application startup complete")
     yield
 
@@ -218,6 +225,8 @@ app.include_router(gateway_router)
 app.include_router(aws_router)
 app.include_router(admin_router)
 app.include_router(api_keys_router)
+app.include_router(compliance_router)
+app.include_router(approvals_router)
 app.include_router(health_router)
 
 

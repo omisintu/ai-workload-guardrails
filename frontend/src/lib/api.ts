@@ -11,6 +11,9 @@ function getApiInstance(): AxiosInstance {
       throw new Error('NEXT_PUBLIC_API_URL environment variable is required');
     }
     
+    console.log('[API Client] Initializing with URL:', API_BASE_URL);
+    console.log('[API Client] Using API Key:', API_KEY ? API_KEY.substring(0, 10) + '...' : 'NOT SET');
+    
     api = axios.create({
       baseURL: API_BASE_URL,
       headers: {
@@ -18,6 +21,18 @@ function getApiInstance(): AxiosInstance {
         'Authorization': `Bearer ${API_KEY}`,
       },
     });
+
+    // Add response interceptor for debugging
+    api.interceptors.response.use(
+      response => {
+        console.log('[API Response]', response.config.url, response.status);
+        return response;
+      },
+      error => {
+        console.error('[API Error]', error.config?.url, error.response?.status, error.message);
+        return Promise.reject(error);
+      }
+    );
   }
   return api;
 }
@@ -41,7 +56,7 @@ export interface AuditLogEntry {
   agent_id: string | null;
   session_id: string | null;
   event_type: string;
-  details: Record<string, any>;
+  payload?: Record<string, any> | null;
   created_at: string;
 }
 
@@ -72,6 +87,21 @@ export interface Policy {
   active: boolean;
   created_at: string;
   updated_at: string;
+}
+
+export interface ToolApprovalRequest {
+  id: string;
+  tenant_id: string;
+  agent_id: string;
+  request_id: string;
+  tool_call_id: string;
+  tool_name: string;
+  tool_arguments: Record<string, any>;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'EXPIRED';
+  reviewed_by?: string;
+  reviewed_at?: string;
+  created_at: string;
+  expires_at: string;
 }
 
 export const apiClient = {
@@ -127,5 +157,49 @@ export const apiClient = {
 
   async deletePolicy(policyId: string): Promise<void> {
     await getApiInstance().delete(`/v1/admin/policies/${policyId}`);
+  },
+
+  // Approvals
+  async getApprovals(): Promise<ToolApprovalRequest[]> {
+    const response = await getApiInstance().get<ToolApprovalRequest[]>('/v1/approvals');
+    return response.data;
+  },
+
+  async resolveApproval(
+    approvalId: string,
+    decision: 'APPROVED' | 'REJECTED',
+    reviewer: string
+  ): Promise<void> {
+    await getApiInstance().post(`/v1/approvals/${approvalId}/resolve`, {
+      decision,
+      reviewer,
+    });
+  },
+
+  // Compliance
+  async exportCompliance(
+    startDate: string,
+    endDate: string,
+    format: 'json' | 'csv' | 'pdf'
+  ): Promise<void> {
+    const response = await getApiInstance().get('/v1/compliance/export', {
+      params: { start_date: startDate, end_date: endDate, format },
+      responseType: 'blob',
+    });
+    
+    // Trigger download
+    const url = window.URL.createObjectURL(response.data);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `compliance-report-${startDate}-to-${endDate}.${format}`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    window.URL.revokeObjectURL(url);
+  },
+
+  async verifyAuditIntegrity(): Promise<{ status: string; records_checked: number; tampered: boolean }> {
+    const response = await getApiInstance().get('/v1/compliance/verify-integrity');
+    return response.data;
   },
 };
