@@ -11,6 +11,9 @@ from app.models.db import ApiKey, AuditLog, Policy, SessionLocal, Tenant, hash_a
 from app.services.alerting import send_slack_alert
 from app.services.guardrail_state import GuardrailState
 from app.services.llm_proxy import check_policy_and_reserve, compute_cost
+from app.services.redaction import TextRedactor, DataResidencyValidator, RedactionResult
+from app.services.tool_guardrail import ToolGuardrail
+from app.services.compliance_report import ComplianceReportGenerator
 
 try:
     import litellm
@@ -21,6 +24,8 @@ router = APIRouter(prefix="/v1", tags=["chat"])
 
 _redis_client = None
 _guardrail_state = None
+_text_redactor = None
+_tool_guardrail = None
 
 
 async def get_guardrail_state() -> GuardrailState:
@@ -33,6 +38,22 @@ async def get_guardrail_state() -> GuardrailState:
         _redis_client = redis.from_url(settings.redis_url, decode_responses=True)
         _guardrail_state = GuardrailState(_redis_client)
     return _guardrail_state
+
+
+def _get_text_redactor() -> TextRedactor:
+    """Lazy-load TextRedactor."""
+    global _text_redactor
+    if _text_redactor is None:
+        _text_redactor = TextRedactor()
+    return _text_redactor
+
+
+def _get_tool_guardrail() -> ToolGuardrail:
+    """Lazy-load ToolGuardrail."""
+    global _tool_guardrail
+    if _tool_guardrail is None:
+        _tool_guardrail = ToolGuardrail()
+    return _tool_guardrail
 
 
 @router.post("/chat/completions", response_model=None)
@@ -62,6 +83,47 @@ async def chat_completions(
     try:
         await _authenticate_gateway_key(gateway_key, x_tenant_id)
         policy, tenant_id = await _load_policy(x_tenant_id, x_agent_id)
+
+        # Data Residency Check (Bug 3 partial integration)
+        data_residency_validator = DataResidencyValidator()
+        provider = "openai" if "gpt" in model.lower() else "bedrock"
+        target_region = get_settings().aws_region
+        is_compliant, residency_reason = data_residency_validator.validate(
+            provider, target_region, 
+            getattr(policy, 'allowed_providers', []), 
+            getattr(policy, 'allowed_regions', [])
+        )
+        if not is_compliant and policy and policy.enforcement_mode == "enforce":
+            await _write_audit_log_async(
+                x_tenant_id, x_agent_id, x_session_id, "data_residency_violation", "deny", 
+                {"reason": residency_reason, "provider": provider, "region": target_region}
+            )
+            raise HTTPException(status_code=403, detail={"error": residency_reason})
+
+        # Request Redaction (Bug 3 - wire TextRedactor)
+        text_redactor = _get_text_redactor()
+        redaction_mapping = {}
+        original_messages = request_body.get("messages", [])
+        redacted_messages = []
+        
+        for msg in original_messages:
+            if isinstance(msg, dict) and "content" in msg:
+                original_content = msg["content"]
+                # TextRedactor.redact returns RedactionResult object
+                result: RedactionResult = text_redactor.redact(
+                    original_content,
+                    secret_scanning_enabled=getattr(policy, 'secret_scanning_enabled', True),
+                    pii_redaction_enabled=getattr(policy, 'pii_redaction_enabled', False)
+                )
+                redaction_mapping.update(result.mapping)
+                redacted_msg = msg.copy()
+                redacted_msg["content"] = result.redacted_text
+                redacted_messages.append(redacted_msg)
+            else:
+                redacted_messages.append(msg)
+        
+        # Update request_body with redacted messages
+        request_body["messages"] = redacted_messages
 
         state = await get_guardrail_state()
         allowed, reason, reservation_id = await check_policy_and_reserve(
@@ -100,12 +162,15 @@ async def chat_completions(
                     model,
                     request_body,
                     reservation_id,
+                    redaction_mapping,
+                    policy,
                 ),
                 media_type="text/event-stream",
             )
         else:
             return await _chat_completions_non_streaming(
-                x_tenant_id, x_agent_id, x_session_id, model, request_body, reservation_id
+                x_tenant_id, x_agent_id, x_session_id, model, request_body, reservation_id,
+                redaction_mapping, policy
             )
 
     except HTTPException:
@@ -119,6 +184,7 @@ async def chat_completions(
 
 async def _authenticate_gateway_key(gateway_key: str, tenant_id: str) -> None:
     """Validate gateway API key against database."""
+    from datetime import datetime, timezone
     from sqlalchemy import select
 
     async with SessionLocal() as session:
@@ -127,8 +193,22 @@ async def _authenticate_gateway_key(gateway_key: str, tenant_id: str) -> None:
             select(ApiKey).where((ApiKey.key_hash == key_hash) & (ApiKey.tenant_id == tenant_id))
         )
         api_key = api_key.scalar()
-        if not api_key or api_key.revoked_at:
-            raise HTTPException(status_code=401, detail="Invalid or revoked API key")
+        
+        if not api_key:
+            raise HTTPException(status_code=401, detail="Invalid API key")
+        
+        if not api_key.is_active:
+            raise HTTPException(status_code=401, detail="API key is inactive")
+        
+        # Check expiration safely (handle both naive and aware datetimes)
+        if api_key.expires_at is not None:
+            now = datetime.now(timezone.utc)
+            # Ensure comparison-safe: convert naive to aware if needed
+            expires_at = api_key.expires_at
+            if expires_at.tzinfo is None:
+                expires_at = expires_at.replace(tzinfo=timezone.utc)
+            if expires_at <= now:
+                raise HTTPException(status_code=401, detail="API key has expired")
 
 
 async def _load_policy(tenant_id: str, agent_id: str) -> tuple[Any, str]:
@@ -166,9 +246,16 @@ async def _load_policy(tenant_id: str, agent_id: str) -> tuple[Any, str]:
 
 
 async def _chat_completions_non_streaming(
-    tenant_id: str, agent_id: str, session_id: str, model: str, request_body: dict[str, Any], reservation_id: str
+    tenant_id: str, 
+    agent_id: str, 
+    session_id: str, 
+    model: str, 
+    request_body: dict[str, Any], 
+    reservation_id: str,
+    redaction_mapping: dict[str, str] = None,
+    policy = None,
 ) -> dict[str, Any]:
-    """Non-streaming chat completion with budget reconciliation."""
+    """Non-streaming chat completion with tool call evaluation and response rehydration."""
     if not litellm:
         raise HTTPException(status_code=500, detail="litellm not installed")
 
@@ -180,6 +267,51 @@ async def _chat_completions_non_streaming(
         response = await litellm.acompletion(model=model, **request_body)
         input_tokens = response.get("usage", {}).get("prompt_tokens", 0)
         output_tokens = response.get("usage", {}).get("completion_tokens", 0)
+        
+        # Bug 4: Evaluate tool calls via ToolGuardrail
+        if policy and "tool_calls" in str(response.get("choices", [{}])[0]):
+            try:
+                choice = response.get("choices", [{}])[0]
+                if "message" in choice and "tool_calls" in choice.get("message", {}):
+                    tool_calls = choice["message"]["tool_calls"]
+                    tool_guardrail = _get_tool_guardrail()
+                    
+                    for tool_call in tool_calls:
+                        tool_name = tool_call.get("function", {}).get("name", "unknown")
+                        tool_args = tool_call.get("function", {}).get("arguments", "{}")
+                        
+                        decision, reason = tool_guardrail.evaluate(policy, tool_name, tool_args)
+                        
+                        if decision == "DENY":
+                            await _write_audit_log_async(
+                                tenant_id, agent_id, session_id, "tool_call_blocked", "deny",
+                                {"tool_name": tool_name, "reason": reason}
+                            )
+                            raise HTTPException(status_code=403, detail={"error": f"Tool call blocked: {reason}"})
+                        elif decision == "REQUIRE_APPROVAL":
+                            await _write_audit_log_async(
+                                tenant_id, agent_id, session_id, "tool_call_pending_approval", "pending",
+                                {"tool_name": tool_name, "tool_arguments": tool_args}
+                            )
+            except HTTPException:
+                raise
+            except Exception as e:
+                # Non-fatal tool evaluation errors; log and continue
+                await _write_audit_log_async(
+                    tenant_id, agent_id, session_id, "tool_evaluation_error", "warning",
+                    {"error": str(e)}
+                )
+        
+        # Rehydrate response content (restore PII/secrets)
+        if redaction_mapping:
+            text_redactor = _get_text_redactor()
+            choices = response.get("choices", [])
+            for choice in choices:
+                if "message" in choice and "content" in choice["message"]:
+                    content = choice["message"]["content"]
+                    if isinstance(content, str):
+                        choice["message"]["content"] = text_redactor.rehydrate(content, redaction_mapping)
+
         return response
 
     finally:
@@ -209,6 +341,8 @@ async def _stream_chat_completions(
     model: str,
     request_body: dict[str, Any],
     reservation_id: str,
+    redaction_mapping: dict[str, str] = None,
+    policy = None,
 ) -> AsyncGenerator[str, None]:
     """Streaming chat completion (SSE) with budget reconciliation in finally block."""
     if not litellm:
@@ -221,12 +355,26 @@ async def _stream_chat_completions(
     try:
         response = await litellm.acompletion(model=model, stream=True, **request_body)
         async for chunk in response:
-            if hasattr(chunk, "usage"):
-                input_tokens = chunk.usage.prompt_tokens
-                output_tokens = chunk.usage.completion_tokens
+            # Safely handle chunk.usage which may be None in streaming responses
+            usage = getattr(chunk, "usage", None)
+            if usage is not None:
+                input_tokens = getattr(usage, "prompt_tokens", 0) or 0
+                output_tokens = getattr(usage, "completion_tokens", 0) or 0
 
             if chunk.choices and chunk.choices[0].delta.content:
-                yield f"data: {json.dumps(chunk.model_dump())}\n\n"
+                content = chunk.choices[0].delta.content
+                # Rehydrate streaming content if redaction mapping exists
+                if redaction_mapping:
+                    text_redactor = _get_text_redactor()
+                    content = text_redactor.rehydrate(content, redaction_mapping)
+                
+                # Reconstruct chunk with rehydrated content
+                chunk_dict = chunk.model_dump() if hasattr(chunk, 'model_dump') else chunk
+                if isinstance(chunk_dict, dict):
+                    if "choices" in chunk_dict and len(chunk_dict["choices"]) > 0:
+                        chunk_dict["choices"][0]["delta"]["content"] = content
+                
+                yield f"data: {json.dumps(chunk_dict)}\n\n"
 
         yield "data: [DONE]\n\n"
 
